@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тест: Уравнение Эйлера (Random)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #1e1b4b;
+            --accent: #10b981;
+            --danger: #ef4444;
+            --bg-gradient: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+            --card-bg: rgba(255, 255, 255, 0.95);
+            --text-main: #1f2937;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            color: var(--text-main);
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 800px;
+            background: var(--card-bg);
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 40px;
+            position: relative;
+            overflow: hidden;
+            min-height: 550px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.4s ease;
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.95);
+        }
+
+        .screen.active {
+            opacity: 1;
+            pointer-events: all;
+            transform: scale(1);
+            position: relative;
+        }
+
+        h1 { font-size: 2rem; font-weight: 800; text-align: center; margin-bottom: 1rem; color: var(--secondary); }
+        h2 { font-size: 1.4rem; margin-bottom: 1.5rem; color: var(--secondary); font-weight: 600; text-align: center; }
+        p { font-size: 1.1rem; text-align: center; color: #4b5563; margin-bottom: 2rem; }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 16px 32px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        .btn:hover { background: var(--primary-dark); transform: translateY(-2px); }
+
+        .progress-container { width: 100%; height: 6px; background: #e5e7eb; border-radius: 10px; margin-bottom: 20px; overflow: hidden; }
+        .progress-bar { height: 100%; background: var(--primary); width: 0%; transition: width 0.3s ease; }
+
+        .options-grid { display: grid; gap: 12px; width: 100%; }
+        
+        .option-btn {
+            background: white;
+            border: 2px solid #e5e7eb;
+            padding: 18px;
+            border-radius: 12px;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .option-btn:hover:not(.disabled) { border-color: var(--primary); background: #eef2ff; }
+        .option-btn.correct { border-color: var(--accent); background: #d1fae5; color: #065f46; }
+        .option-btn.wrong { border-color: var(--danger); background: #fee2e2; color: #991b1b; }
+        .option-btn.disabled { cursor: default; }
+
+        .score-circle {
+            width: 140px; height: 140px; border-radius: 50%;
+            background: conic-gradient(var(--primary) var(--percentage), #e5e7eb 0);
+            display: flex; align-items: center; justify-content: center;
+            margin-bottom: 30px;
+        }
+        .score-inner {
+            width: 120px; height: 120px; background: white; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2rem; font-weight: 800; color: var(--primary);
+        }
+
+        .footer { margin-top: auto; padding-top: 20px; width: 100%; display: flex; justify-content: flex-end; }
+        .next-btn { background: var(--secondary); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+        .next-btn.visible { opacity: 1; pointer-events: all; }
+
+        @media (max-width: 600px) {
+            .app-container { padding: 20px; }
+            h1 { font-size: 1.5rem; }
+            .option-btn { padding: 14px; font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    
+    <!-- ЭКРАН 1: СТАРТ -->
+    <div class="screen active" id="start-screen">
+        <h1>Тест: Уравнение Эйлера</h1>
+        <p>Вопросы и варианты ответов перемешиваются случайным образом при каждом запуске.</p>
+        <button class="btn" onclick="startQuiz()">Начать тест (Random)</button>
+    </div>
+
+    <!-- ЭКРАН 2: ВОПРОС -->
+    <div class="screen" id="quiz-screen">
+        <div class="progress-container"><div class="progress-bar" id="progress-bar"></div></div>
+        <div style="margin-bottom: 10px; color: #6b7280; font-size: 0.9rem;">Вопрос <span id="q-current">1</span> из <span id="q-total">10</span></div>
+        <h2 id="question-text">Вопрос</h2>
+        <div class="options-grid" id="options-container"></div>
+        <div class="footer">
+            <button class="btn next-btn" id="next-btn" onclick="nextQuestion()">Далее ➜</button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 3: РЕЗУЛЬТАТ -->
+    <div class="screen" id="result-screen">
+        <h1>Результат</h1>
+        <div class="score-circle" id="score-circle">
+            <div class="score-inner" id="final-score">0</div>
+        </div>
+        <p id="feedback-text">...</p>
+        <button class="btn" onclick="startQuiz()">Пройти заново</button>
+    </div>
+
+</div>
+
+<script>
+    // База данных вопросов. isCorrect: true помечает правильный ответ.
+    const questionsData = [
+        {
+            text: "Какой общий вид имеет однородное уравнение Эйлера второго порядка?",
+            answers: [
+                { text: "\\( ax^2 y'' + bx y' + cy = 0 \\)", isCorrect: true },
+                { text: "\\( ay'' + by' + cy = 0 \\)", isCorrect: false },
+                { text: "\\( y'' + p(x)y' + q(x)y = 0 \\)", isCorrect: false },
+                { text: "\\( x y'' + y' + x y = 0 \\)", isCorrect: false }
+            ]
+        },
+        {
+            text: "Какая замена переменной сводит уравнение Эйлера к уравнению с постоянными коэффициентами?",
+            answers: [
+                { text: "\\( x = e^t \\) (или \\( t = \\ln x \\))", isCorrect: true },
+                { text: "\\( x = \\sin t \\)", isCorrect: false },
+                { text: "\\( y = e^x \\)", isCorrect: false },
+                { text: "\\( x = t^2 \\)", isCorrect: false }
+            ]
+        },
+        {
+            text: "Характеристическое уравнение для \\( ax^2 y'' + bx y' + cy = 0 \\) при подстановке \\( y=x^r \\):",
+            answers: [
+                { text: "\\( ar(r-1) + br + c = 0 \\)", isCorrect: true },
+                { text: "\\( ar^2 + br + c = 0 \\)", isCorrect: false },
+                { text: "\\( r^2 + (a-b)r + c = 0 \\)", isCorrect: false },
+                { text: "\\( ar^2 + (b-a)r - c = 0 \\)", isCorrect: false }
+            ]
+        },
+        {
+            text: "Общее решение при двух различных вещественных корнях \\( r_1, r_2 \\):",
+            answers: [
+                { text: "\\( y = C_1 x^{r_1} + C_2 x^{r_2} \\)", isCorrect: true },
+                { text: "\\( y = C_1 e^{r_1 x} + C_2 e^{r_2 x} \\)", isCorrect: false },
+                { text: "\\( y = x^{r_1}(C_1 + C_2 \\ln x) \\)", isCorrect: false },
+                { text: "\\( y = C_1 \\cos(r_1 x) + C_2 \\sin(r_2 x) \\)", isCorrect: false }
+            ]
+        },
+        {
+            text: "Общее решение при кратном корне \\( r \\) (\\( D=0 \\)):",
+            answers: [
+                { text: "\\( y = x^r (C_1 + C_2 \\ln x) \\)", isCorrect: true },
+                { text: "\\( y = C_1 x^r + C_2 x^{r+1} \\)", isCorrect: false },
+                { text: "\\( y = e^{rx} (C_1 + C_2 x) \\)", isCorrect: false },
+                { text: "\\( y = x^r (C_1 \\cos x + C_2 \\sin x) \\)", isCorrect: false }
+            ]
+        },
+        {
+            text: "В чем суть метода вариации постоянных (Лагранжа)?",
+            answers: [
+                { text: "Замена констант \\( C_i \\) на функции \\( C_i(x) \\)", isCorrect: true },
+                { text: "Подбор частного решения в виде квазиполинома", isCorrect: false },
+                { text: "Разложение решения в ряд Тейлора", isCorrect: false },
+                { text: "Использование преобразования Лапласа", isCorrect: false }
+            ]
+        },
+        {
+            text: "Что нужно сделать с уравнением \\( a(x)y'' + \\dots = f(x) \\) перед методом вариации?",
+            answers: [
+                { text: "Разделить всё на коэффициент \\( a(x) \\)", isCorrect: true },
+                { text: "Продифференцировать обе части", isCorrect: false },
+                { text: "Умножить всё на \\( x \\)", isCorrect: false },
+                { text: "Заменить правую часть на ноль", isCorrect: false }
+            ]
+        },
+        {
+            text: "На что домножается частное решение при резонансе с правой частью \\( f(x) = x^r \\)?",
+            answers: [
+                { text: "На \\( (\\ln x)^s \\)", isCorrect: true },
+                { text: "На \\( x^s \\)", isCorrect: false },
+                { text: "На \\( e^{sx} \\)", isCorrect: false },
+                { text: "На \\( \\sin(x) \\)", isCorrect: false }
+            ]
+        },
+        {
+            text: "Какое явление описывается уравнением Эйлера?",
+            answers: [
+                { text: "Устойчивость стержней переменного сечения", isCorrect: true },
+                { text: "Радиоактивный распад", isCorrect: false },
+                { text: "Движение маятника с трением", isCorrect: false },
+                { text: "Теплопроводность в тонком стержне", isCorrect: false }
+            ]
+        },
+        {
+            text: "Что такое определитель системы в методе вариации?",
+            answers: [
+                { text: "Определитель Вронского (Вронскиан)", isCorrect: true },
+                { text: "Дискриминант характеристического уравнения", isCorrect: false },
+                { text: "Якобиан перехода", isCorrect: false },
+                { text: "Главный минор матрицы", isCorrect: false }
+            ]
+        }
+    ];
+
+    // Глобальные переменные
+    let currentQuiz = []; // Здесь будет перемешанный массив
+    let currentIndex = 0;
+    let score = 0;
+    let isAnswered = false;
+
+    // Функция перемешивания массива (Фишер-Йетс)
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    // Инициализация
+    function startQuiz() {
+        // Глубокое копирование и перемешивание вопросов
+        currentQuiz = JSON.parse(JSON.stringify(questionsData));
+        shuffle(currentQuiz);
+        
+        // Перемешивание ответов внутри каждого вопроса
+        currentQuiz.forEach(q => shuffle(q.answers));
+
+        currentIndex = 0;
+        score = 0;
+        document.getElementById('start-screen').classList.remove('active');
+        document.getElementById('result-screen').classList.remove('active');
+        document.getElementById('quiz-screen').classList.add('active');
+        
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        isAnswered = false;
+        const qData = currentQuiz[currentIndex];
+        
+        // UI
+        document.getElementById('q-current').innerText = currentIndex + 1;
+        document.getElementById('q-total').innerText = currentQuiz.length;
+        document.getElementById('progress-bar').style.width = `${(currentIndex / currentQuiz.length) * 100}%`;
+        
+        const qText = document.getElementById('question-text');
+        qText.innerHTML = qData.text;
+        
+        const container = document.getElementById('options-container');
+        container.innerHTML = '';
+        
+        document.getElementById('next-btn').classList.remove('visible');
+
+        // Рендер ответов
+        qData.answers.forEach(ans => {
+            const btn = document.createElement('div');
+            btn.className = 'option-btn';
+            btn.innerHTML = `<span>${ans.text}</span>`;
+            
+            btn.onclick = () => {
+                if(isAnswered) return;
+                isAnswered = true;
+                
+                // Проверка
+                if(ans.isCorrect) {
+                    btn.classList.add('correct');
+                    btn.innerHTML += ' ✅';
+                    score++;
+                } else {
+                    btn.classList.add('wrong');
+                    btn.innerHTML += ' ❌';
+                    // Показать правильный
+                    Array.from(container.children).forEach(child => {
+                        if(child.innerHTML.includes(qData.answers.find(a=>a.isCorrect).text)) {
+                            child.classList.add('correct');
+                            child.innerHTML += ' ✅';
+                        }
+                    });
+                }
+                
+                // Блокировка всех кнопок
+                Array.from(container.children).forEach(b => b.classList.add('disabled'));
+                document.getElementById('next-btn').classList.add('visible');
+            };
+            
+            container.appendChild(btn);
+        });
+
+        // MathJax ререндер
+        if(window.MathJax) {
+            MathJax.typesetPromise([qText, container]);
+        }
+    }
+
+    function nextQuestion() {
+        if (currentIndex < currentQuiz.length - 1) {
+            currentIndex++;
+            loadQuestion();
+        } else {
+            finishQuiz();
+        }
+    }
+
+    function finishQuiz() {
+        document.getElementById('quiz-screen').classList.remove('active');
+        document.getElementById('result-screen').classList.add('active');
+        
+        const percentage = (score / currentQuiz.length) * 100;
+        document.getElementById('final-score').innerText = `${score}/${currentQuiz.length}`;
+        document.querySelector('.score-circle').style.setProperty('--percentage', `${percentage}%`);
+        
+        const msg = document.getElementById('feedback-text');
+        if(percentage === 100) msg.innerText = "Идеально! Вы мастер!";
+        else if(percentage >= 70) msg.innerText = "Хороший результат!";
+        else msg.innerText = "Стоит повторить материал.";
+    }
+</script>
+
+</body>
+</html>
